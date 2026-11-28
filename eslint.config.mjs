@@ -29,7 +29,7 @@ export default tseslint.config(
   },
   // Script Node ngoài apps (đo hiệu năng)
   {
-    files: ['tests/**/*.mjs'],
+    files: ['tests/**/*.mjs', 'scripts/**/*.mjs'],
     languageOptions: { globals: { ...globals.node } },
   },
   // Frontend Next.js

@@ -8,8 +8,8 @@ Mỗi sơ đồ có tệp nguồn PlantUML (`.puml`) và ảnh kết xuất (`.s
 | UC-Overview | Use-case tổng quát | `usecase-overview.puml` | 9 use-case của khách hàng, actor Payment Gateway | FR-01 → FR-15 |
 | UC-01 | Use-case "Đặt và thanh toán đơn hàng" | `usecase-uc01-place-and-pay.puml` | include/extend: đăng nhập, giỏ hàng, tạo đơn, thanh toán, thử lại, huỷ | FR-09 → FR-14, [use-case-spec.md](../requirements/use-case-spec.md) |
 | Activity-01 | Activity diagram (swimlane) | `activity-checkout.puml` | Luồng end-to-end từ xem menu đến xác nhận đơn; nhánh chưa đăng nhập, hết hàng, mã khuyến mãi/đổi điểm, thanh toán thất bại, thử lại / huỷ | FR-01 → FR-18, FR-25 |
-| Sequence-01 | Sequence diagram | `sequence-checkout.puml` | Customer → Next.js UI → NestJS API → PostgreSQL → Payment Service: JWT, validate, transaction + tồn kho, mã khuyến mãi/đổi điểm (opt), alt thành công/thất bại, idempotency, cộng điểm, theo dõi đơn | UC-01, FR-10 → FR-14, FR-17, FR-18, FR-25, NFR-03, NFR-05 |
-| Class-01 | Class diagram (domain) | `class-domain.puml` | User, Product, Order, OrderItem, Payment, Promotion, LoyaltyTransaction + enum trạng thái | FR-03, FR-10 → FR-18 |
+| Sequence-01 | Sequence diagram | `sequence-checkout.puml` | Customer → Next.js UI → NestJS API → PostgreSQL → Payment Service: JWT, validate, transaction + tồn kho, mã khuyến mãi/đổi điểm (opt), alt thành công/thất bại, idempotency, cộng điểm, thanh toán ZaloPay (callback, truy vấn bù), theo dõi đơn | UC-01, FR-10 → FR-14, FR-17, FR-18, FR-25, FR-26, NFR-03, NFR-05 |
+| Class-01 | Class diagram (domain) | `class-domain.puml` | User, Product, Order, OrderItem, Payment, Promotion, LoyaltyTransaction + enum trạng thái (PaymentMethod có ZALOPAY, PaymentStatus có PENDING) | FR-03, FR-10 → FR-18 |
 
 ## Đối chiếu với mô hình dữ liệu
 

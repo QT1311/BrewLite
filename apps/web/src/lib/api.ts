@@ -131,15 +131,18 @@ export interface Order {
   updatedAt: string;
 }
 
-export type PaymentMethod = 'EWALLET' | 'CARD';
+export type PaymentMethod = 'EWALLET' | 'CARD' | 'ZALOPAY' | 'VNPAY';
 
 export interface PaymentResult {
   paymentId: number;
   orderId: number;
-  status: 'SUCCEEDED' | 'FAILED';
+  /** PENDING: đã tạo giao dịch bên cổng ngoài (ZaloPay, VNPay), đang chờ khách trả ở trang của cổng. */
+  status: 'SUCCEEDED' | 'FAILED' | 'PENDING';
   orderStatus: OrderStatus;
   amount: number;
   failureReason: string | null;
+  /** Trang thanh toán của cổng ngoài để chuyển khách sang (chỉ có khi status = PENDING). */
+  paymentUrl?: string | null;
   /** Điểm thưởng vừa được cộng cho lần thanh toán này. */
   pointsEarned: number;
 }
@@ -199,6 +202,25 @@ export const payOrder = (
     method: 'POST',
     headers: { ...json, ...bearer(token), 'Idempotency-Key': idempotencyKey },
     body: JSON.stringify(body),
+  });
+
+/** Cổng thanh toán đang bật trên máy chủ (ZaloPay, VNPay chỉ bật khi đã cấu hình). Công khai, không cần đăng nhập. */
+export const fetchPaymentMethods = () => authRequest<{ zalopay: boolean; vnpay?: boolean }>('/payments/methods');
+
+/** Hỏi lại kết quả thanh toán qua cổng ngoài khi khách quay về mà callback chưa tới. `NONE`: đơn chưa thanh toán qua cổng ngoài. */
+export const syncPayment = (token: string, orderId: number) =>
+  authRequest<PaymentResult | { status: 'NONE' }>('/payments/sync', {
+    method: 'POST',
+    headers: { ...json, ...bearer(token) },
+    body: JSON.stringify({ orderId }),
+  });
+
+/** Khách quay về từ VNPay: gửi nguyên các tham số vnp_* trên URL để máy chủ kiểm tra chữ ký và chốt kết quả. */
+export const confirmVnpayReturn = (token: string, params: Record<string, string>) =>
+  authRequest<PaymentResult>('/payments/vnpay/return', {
+    method: 'POST',
+    headers: { ...json, ...bearer(token) },
+    body: JSON.stringify({ params }),
   });
 
 // ===== Nhân viên quầy =====

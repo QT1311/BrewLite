@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ApiError, MIN_REDEEM_POINTS, Order, PaymentMethod, VND_PER_REDEEM_POINT, applyPromotion, cancelOrder, fetchLoyalty, fetchOrder,
-  formatVND, payOrder, removePoints, removePromotion, redeemPoints,
+  fetchPaymentMethods, formatVND, payOrder, removePoints, removePromotion, redeemPoints,
 } from '@/lib/api';
 import { useCart } from '@/lib/CartContext';
 import { PAYABLE, describeLine, newIdempotencyKey } from '@/lib/orders';
@@ -13,9 +13,17 @@ import { useRequireAuth } from '@/lib/useRequireAuth';
 import { StatusBadge } from './StatusBadge';
 
 const METHODS: { code: PaymentMethod; label: string; hint: string }[] = [
-  { code: 'EWALLET', label: 'Ví điện tử', hint: 'Momo / ZaloPay (giả lập)' },
-  { code: 'CARD', label: 'Thẻ ngân hàng', hint: 'ATM / Visa (giả lập)' },
+  { code: 'EWALLET', label: 'Ví điện tử', hint: 'Ví giả lập (demo)' },
+  { code: 'CARD', label: 'Thẻ ngân hàng', hint: 'Thẻ giả lập (demo)' },
 ];
+/** Cổng ngoài chỉ hiện khi máy chủ đã cấu hình (GET /payments/methods). */
+const ZALOPAY_METHOD: { code: PaymentMethod; label: string; hint: string } = {
+  code: 'ZALOPAY', label: 'ZaloPay', hint: 'Cổng thử nghiệm (sandbox), không trừ tiền thật',
+};
+const VNPAY_METHOD: { code: PaymentMethod; label: string; hint: string } = {
+  code: 'VNPAY', label: 'VNPay', hint: 'Cổng thử nghiệm (sandbox), không trừ tiền thật',
+};
+const GATEWAY_LABEL: Partial<Record<PaymentMethod, string>> = { ZALOPAY: 'ZaloPay', VNPAY: 'VNPay' };
 
 export function Checkout({ id }: { id: number }) {
   const { status, token, logout } = useRequireAuth(`/checkout/${id}`);
@@ -25,6 +33,8 @@ export function Checkout({ id }: { id: number }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [method, setMethod] = useState<PaymentMethod>('EWALLET');
   const [simulateFailure, setSimulateFailure] = useState(false);
+  const [zalopayEnabled, setZalopayEnabled] = useState(false);
+  const [vnpayEnabled, setVnpayEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [promoInput, setPromoInput] = useState('');
@@ -64,6 +74,18 @@ export function Checkout({ id }: { id: number }) {
       });
   }, [status, token, id, router, handleAuthError]);
 
+  useEffect(() => {
+    fetchPaymentMethods()
+      .then((m) => {
+        setZalopayEnabled(m.zalopay);
+        setVnpayEnabled(!!m.vnpay);
+      })
+      .catch(() => {
+        setZalopayEnabled(false);
+        setVnpayEnabled(false);
+      });
+  }, []);
+
   const refreshBalance = useCallback(() => {
     if (!token) return;
     fetchLoyalty(token).then((l) => setBalance(l.points)).catch(() => undefined);
@@ -73,14 +95,28 @@ export function Checkout({ id }: { id: number }) {
     if (status === 'authed') refreshBalance();
   }, [status, refreshBalance]);
 
+  const gatewayLabel = GATEWAY_LABEL[method];
+  const isGateway = !!gatewayLabel;
+
   async function onPay() {
     if (!token || !order || busy) return;
     setBusy(true);
     setError(null);
     keyRef.current ??= newIdempotencyKey();
     try {
-      const res = await payOrder(token, keyRef.current, { orderId: order.id, method, simulateFailure });
+      const res = await payOrder(token, keyRef.current, {
+        orderId: order.id,
+        method,
+        ...(isGateway ? {} : { simulateFailure }),
+      });
       keyRef.current = null;
+      if (res.status === 'PENDING' && res.paymentUrl) {
+        // Đơn đã tạo bên cổng ngoài: giỏ hàng đã chuyển thành đơn nên xoá giỏ, rồi chuyển khách sang trang của cổng.
+        // Giữ nút ở trạng thái bận để khách không bấm lần hai trong lúc trình duyệt chuyển trang.
+        clear();
+        window.location.assign(res.paymentUrl);
+        return;
+      }
       if (res.status === 'SUCCEEDED') {
         clear();
         router.push(`/orders/${order.id}`);
@@ -245,7 +281,7 @@ export function Checkout({ id }: { id: number }) {
         <fieldset className="opt">
           <legend>Phương thức (không dùng tiền mặt)</legend>
           <div className="methods">
-            {METHODS.map((m) => (
+            {[...METHODS, ...(zalopayEnabled ? [ZALOPAY_METHOD] : []), ...(vnpayEnabled ? [VNPAY_METHOD] : [])].map((m) => (
               <label key={m.code} className={`method ${method === m.code ? 'on' : ''}`}>
                 <input type="radio" name="method" checked={method === m.code} onChange={() => setMethod(m.code)} />
                 <span>{m.label}<small>{m.hint}</small></span>
@@ -253,13 +289,17 @@ export function Checkout({ id }: { id: number }) {
             ))}
           </div>
         </fieldset>
-        <label className="demo-toggle">
-          <input type="checkbox" checked={simulateFailure} onChange={(e) => setSimulateFailure(e.target.checked)} />
-          Giả lập thanh toán thất bại (demo)
-        </label>
+        {isGateway ? (
+          <p className="muted small">Bạn sẽ được chuyển sang trang {gatewayLabel} để thanh toán bằng thẻ hoặc tài khoản thử nghiệm, rồi quay lại đây.</p>
+        ) : (
+          <label className="demo-toggle">
+            <input type="checkbox" checked={simulateFailure} onChange={(e) => setSimulateFailure(e.target.checked)} />
+            Giả lập thanh toán thất bại (demo)
+          </label>
+        )}
         {error && <p className="form-error" role="alert">{error}</p>}
         <button className="btn btn-lg full" onClick={onPay} disabled={busy}>
-          {busy ? 'Đang xử lý…' : `Xác nhận trả ${formatVND(order.total)}`}
+          {busy ? 'Đang xử lý…' : isGateway ? `Thanh toán qua ${gatewayLabel} ${formatVND(order.total)}` : `Xác nhận trả ${formatVND(order.total)}`}
         </button>
         <button className="link-btn" onClick={onCancel} disabled={busy}>Huỷ đơn</button>
       </div>

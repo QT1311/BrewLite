@@ -20,6 +20,9 @@ const order = {
 
 /** Số điểm thưởng giả lập của khách trong từng test. */
 let pointsBalance = 0;
+/** GET /payments/methods trả zalopay bật hay tắt trong từng test. */
+let zalopayOn = false;
+let vnpayOn = false;
 
 type Call = { url: string; init?: RequestInit };
 const res = (status: number, body: unknown) => ({ ok: status < 400, status, json: async () => body });
@@ -37,6 +40,7 @@ function mockApi(payments: Array<ReturnType<typeof res> | Error>) {
       return res(200, { ...order, promotionCode: code.trim().toUpperCase(), discountAmount: 8000, total: 72000 });
     }
     if (url.endsWith('/orders/42/promotion') && init?.method === 'DELETE') return res(200, order);
+    if (url.endsWith('/payments/methods')) return res(200, { zalopay: zalopayOn, vnpay: vnpayOn });
     if (url.endsWith('/loyalty/me')) return res(200, { points: pointsBalance, transactions: [] });
     if (url.endsWith('/orders/42/points') && init?.method === 'POST') {
       if (pointsBalance < 100) return res(422, { message: 'Cần tối thiểu 100 điểm' });
@@ -69,6 +73,8 @@ function renderCheckout() {
 
 beforeEach(() => {
   pointsBalance = 0;
+  zalopayOn = false;
+  vnpayOn = false;
   localStorage.clear();
   localStorage.setItem('brewlite.token.v1', 'tok');
   localStorage.setItem('brewlite.cart.v2', JSON.stringify([
@@ -223,5 +229,67 @@ describe('Checkout — đổi điểm thưởng (FR-25)', () => {
     await waitFor(() => expect(screen.getByTestId('order-total')).toHaveTextContent('80.000đ'));
     expect(screen.queryByTestId('points-applied')).not.toBeInTheDocument();
     expect(calls.some((c) => c.url.endsWith('/orders/42/points') && c.init?.method === 'DELETE')).toBe(true);
+  });
+});
+
+describe('Checkout với ZaloPay', () => {
+  const originalLocation = window.location;
+  afterEach(() => {
+    Object.defineProperty(window, 'location', { value: originalLocation, writable: true, configurable: true });
+  });
+
+  it('không hiện lựa chọn ZaloPay khi máy chủ chưa cấu hình', async () => {
+    mockApi([]);
+    renderCheckout();
+    await screen.findByTestId('order-total');
+    expect(screen.queryByLabelText(/ZaloPay/)).not.toBeInTheDocument();
+  });
+
+  it('chọn ZaloPay: gửi method ZALOPAY (không gửi simulateFailure), xoá giỏ và chuyển sang trang ZaloPay', async () => {
+    zalopayOn = true;
+    const assign = vi.fn();
+    Object.defineProperty(window, 'location', { value: { ...originalLocation, assign }, writable: true, configurable: true });
+    const calls = mockApi([
+      res(201, {
+        paymentId: 5, orderId: 42, status: 'PENDING', orderStatus: 'PENDING', amount: 80000, failureReason: null,
+        paymentUrl: 'https://sbgateway.zalopay.vn/pay?order=abc',
+      }),
+    ]);
+    renderCheckout();
+    await userEvent.click(await screen.findByLabelText(/ZaloPay/));
+    expect(screen.queryByText(/Giả lập thanh toán thất bại/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Thanh toán qua ZaloPay/ }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://sbgateway.zalopay.vn/pay?order=abc'));
+    const body = JSON.parse(paymentCalls(calls)[0].init!.body as string);
+    expect(body).toEqual({ orderId: 42, method: 'ZALOPAY' });
+    expect(localStorage.getItem('brewlite.cart.v2')).toBe('[]');
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('không hiện lựa chọn VNPay khi máy chủ chưa cấu hình', async () => {
+    mockApi([]);
+    renderCheckout();
+    await screen.findByTestId('order-total');
+    expect(screen.queryByLabelText(/VNPay/)).not.toBeInTheDocument();
+  });
+
+  it('chọn VNPay: gửi method VNPAY (không gửi simulateFailure), xoá giỏ và chuyển sang trang VNPay', async () => {
+    vnpayOn = true;
+    const assign = vi.fn();
+    Object.defineProperty(window, 'location', { value: { ...originalLocation, assign }, writable: true, configurable: true });
+    const calls = mockApi([
+      res(201, {
+        paymentId: 6, orderId: 42, status: 'PENDING', orderStatus: 'PENDING', amount: 80000, failureReason: null,
+        paymentUrl: 'https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html?vnp_TxnRef=abc',
+      }),
+    ]);
+    renderCheckout();
+    await userEvent.click(await screen.findByLabelText(/VNPay/));
+    expect(screen.queryByText(/Giả lập thanh toán thất bại/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Thanh toán qua VNPay/ }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html?vnp_TxnRef=abc'));
+    expect(JSON.parse(paymentCalls(calls)[0].init!.body as string)).toEqual({ orderId: 42, method: 'VNPAY' });
+    expect(localStorage.getItem('brewlite.cart.v2')).toBe('[]');
+    expect(push).not.toHaveBeenCalled();
   });
 });

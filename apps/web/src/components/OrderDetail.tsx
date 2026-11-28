@@ -2,12 +2,26 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ApiError, Order, fetchLoyalty, fetchOrder, formatVND } from '@/lib/api';
+import { ApiError, Order, fetchLoyalty, fetchOrder, formatVND, syncPayment, confirmVnpayReturn } from '@/lib/api';
 import { FINAL, PAYABLE, PROGRESS, STATUS_LABEL, describeLine } from '@/lib/orders';
 import { useRequireAuth } from '@/lib/useRequireAuth';
 import { StatusBadge } from './StatusBadge';
 
 const POLL_MS = 5000;
+/** Đơn chưa thanh toán: cứ 3 lần tải (15 giây) hỏi lại cổng thanh toán một lần phòng callback/IPN bị lỡ. */
+const SYNC_EVERY = 3;
+
+/** Tham số vnp_* trên URL khi VNPay đưa khách quay về; null nếu không phải lượt quay về từ VNPay. */
+function readVnpayParams(): Record<string, string> | null {
+  if (typeof window === 'undefined') return null;
+  const q = new URLSearchParams(window.location.search);
+  if (!q.get('vnp_SecureHash')) return null;
+  const out: Record<string, string> = {};
+  q.forEach((v, k) => {
+    if (k.startsWith('vnp_')) out[k] = v;
+  });
+  return out;
+}
 
 export function OrderDetail({ id }: { id: number }) {
   const { status, token, logout } = useRequireAuth(`/orders/${id}`);
@@ -20,9 +34,22 @@ export function OrderDetail({ id }: { id: number }) {
     if (status !== 'authed' || !token) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
+    let tick = 0;
+    // Khách vừa quay về từ VNPay: URL mang các tham số vnp_* có chữ ký → gửi cho máy chủ chốt kết quả (không chờ IPN).
+    let vnpayParams = readVnpayParams();
     const load = async () => {
       try {
-        const o = await fetchOrder(token, id);
+        if (vnpayParams) {
+          await confirmVnpayReturn(token, vnpayParams).catch(() => null);
+          window.history.replaceState(null, '', window.location.pathname);
+          vnpayParams = null;
+        }
+        let o = await fetchOrder(token, id);
+        if (PAYABLE.includes(o.status) && tick++ % SYNC_EVERY === 0) {
+          // Khách vừa trả ở cổng ngoài nhưng callback chưa tới (hoặc chạy local không có địa chỉ công khai): chốt bằng truy vấn.
+          const r = await syncPayment(token, id).catch(() => null);
+          if (r?.status === 'SUCCEEDED') o = await fetchOrder(token, id);
+        }
         if (stopped) return;
         setOrder(o);
         setError(null);

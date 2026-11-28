@@ -6,6 +6,7 @@ import { Product } from '../products/product.entity';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { PromotionsService } from '../promotions/promotions.service';
 import { CreateOrderDto } from './dto/create-order.dto';
+import { Payment } from '../payments/payment.entity';
 import { assertTransition, OrderStatus, PAYABLE_STATUSES } from './order-status';
 import { OrderItem } from './order-item.entity';
 import { Order } from './order.entity';
@@ -242,6 +243,10 @@ export class OrdersService {
     if (!PAYABLE_STATUSES.includes(order.status)) {
       throw new ConflictException(`Đơn #${order.id} đang ở trạng thái ${order.status}, không thể thay đổi giảm giá`);
     }
+    // Đơn đã tạo phiên thanh toán ZaloPay/VNPay với số tiền cố định: đổi giảm giá lúc này sẽ làm lệch số tiền khách phải trả.
+    if (await m.count(Payment, { where: { orderId: order.id, method: In(['ZALOPAY', 'VNPAY']), status: 'PENDING' } })) {
+      throw new ConflictException('Đơn đang chờ thanh toán qua cổng ngoài nên không thể đổi mã giảm giá hoặc điểm thưởng');
+    }
     return order;
   }
 
@@ -262,6 +267,8 @@ export class OrdersService {
       // Đơn huỷ trả lại lượt dùng mã khuyến mãi và điểm đã dùng (giống hoàn kho).
       await this.promotions.release(m, order.promotionId);
       await this.loyalty.refund(m, order);
+      // Khách bỏ dở phiên ZaloPay: đóng phiên chờ để callback muộn (nếu có) bị ghi nhận là cần hoàn tiền.
+      await m.update(Payment, { orderId: id, status: 'PENDING' }, { status: 'FAILED', failureReason: 'Đơn đã huỷ', redirectUrl: null });
       order.status = OrderStatus.CANCELLED;
       await m.save(order);
     });

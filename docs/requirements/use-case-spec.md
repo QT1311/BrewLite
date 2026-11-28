@@ -54,6 +54,7 @@
 | **A3** | Ở bước 8 thanh toán thất bại và khách chọn thử lại | Đơn ở `PAYMENT_FAILED` có thể thanh toán lại với `Idempotency-Key` mới; quay lại bước 6 |
 | **A4** | Khách bấm **Thanh toán** nhiều lần (double submit) hoặc mạng lỗi khiến client gửi lại cùng yêu cầu | Cùng `Idempotency-Key` → API trả lại đúng kết quả cũ, **không tạo giao dịch thứ hai** |
 | **A6** | Giữa bước 4 và 5 khách có từ 100 điểm thưởng và bấm **Dùng điểm** | `POST /orders/:id/points`: trừ điểm (1 điểm = 100đ, tối đa sao cho đơn còn trả ≥ 1.000đ), ghi sổ điểm, tổng tiền giảm tương ứng. Dưới 100 điểm thì nút bị khoá (API trả `422`). Khách có thể **Bỏ dùng điểm** hoặc huỷ đơn để được hoàn điểm; điểm tích sau thanh toán tính trên số tiền thực trả |
+| **A7** | Ở bước 5 khách chọn **ZaloPay** (chỉ hiện khi máy chủ đã cấu hình) | `POST /payments` với `ZALOPAY` tạo giao dịch `PENDING` và trả địa chỉ trang ZaloPay; khách trả ở đó rồi quay về `/orders/:id`. ZaloPay gọi `POST /payments/zalopay/callback` (xác thực chữ ký `key2`): đúng thì đơn `PAID`, cộng điểm (bước 9). Callback chưa tới thì web gọi `POST /payments/zalopay/sync` để API truy vấn ZaloPay. Trong lúc chờ, đơn không đổi mã/điểm và không trả bằng cách khác (409); phiên quá 15 phút thành `FAILED`, đơn `PAYMENT_FAILED` và thanh toán lại được (ADR 012) |
 | **A5** | Giữa bước 4 và 5 khách nhập mã khuyến mãi | `POST /orders/:id/promotion`: server kiểm tra mã, giữ một lượt dùng, tính lại tổng tiền (tạm tính − giảm giá); khách có thể đổi hoặc gỡ mã (lượt cũ được trả lại). Số tiền thanh toán ở bước 6–9 là tổng đã giảm |
 
 ## 6. Luồng ngoại lệ
@@ -70,6 +71,7 @@
 | **E8** | Thanh toán đơn đã `PAID`/đã huỷ | `409 Conflict`, không trừ tiền lần nữa |
 | **E9** | Thanh toán hoặc xem đơn của người khác | `404 Not Found` (không tiết lộ đơn tồn tại) |
 | **E11** | Mã khuyến mãi không tồn tại, bị tắt, hết hạn, hết lượt hoặc đơn chưa đạt mức tối thiểu | `422 Unprocessable Entity` kèm lý do; đơn/tổng tiền không đổi (khi nhập lúc tạo đơn thì không tạo đơn và không giữ tồn kho) |
+| **E12** | Callback ZaloPay sai chữ ký, giao dịch lạ hoặc số tiền lệch; hoặc ZaloPay chưa cấu hình / không phản hồi | Callback trả `return_code = 2` và đơn không đổi; chưa cấu hình trả `503`; ZaloPay lỗi hoặc quá 10 giây trả `502`, không tạo giao dịch |
 | **E10** | API hoặc cơ sở dữ liệu lỗi | Giao diện báo lỗi và cho phép thử lại; không có giao dịch tiền nào bị trừ khi chưa nhận kết quả |
 
 ## 7. Hệ thống làm gì và không làm gì
@@ -96,6 +98,7 @@
 | (huỷ đơn) | Huỷ đơn chưa thanh toán, hoàn kho và trả lượt dùng mã | A2 | INT-T11, INT-T22 |
 | FR-18 | Mã khuyến mãi và điểm thưởng | A5, E11, bước 9 | INT-T18 → T24; `promotion.spec.ts`, `loyalty.spec.ts`; `checkout.test.tsx`; E2E-T07, E2E-T08 |
 | FR-25 | Đổi điểm thưởng thành giảm giá | A6 | INT-T26 → T28; `loyalty.spec.ts`; `checkout.test.tsx` (đổi điểm) |
+| FR-26 | Thanh toán bằng ZaloPay (sandbox) | A7, E12 | INT-T29 → T39; `zalopay.spec.ts`; `checkout.test.tsx` (ZaloPay) |
 
 ## 9. Tiêu chí chấp nhận (dùng để viết test)
 
