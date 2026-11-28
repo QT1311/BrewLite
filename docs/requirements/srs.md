@@ -29,6 +29,8 @@
 | FR-23 | Admin phải tạo và khoá/mở khoá tài khoản nhân viên; admin đầu tiên được tạo từ biến môi trường | Should | Staff bị khoá mất quyền ngay dù token còn hạn; admin không thể bị khoá qua API này |
 | FR-24 | Admin phải tạo, xem và bật/tắt mã khuyến mãi | Should | Chỉ admin gọi được `/admin/promotions`; mã trùng bị từ chối (409); phần trăm giảm tối đa 90%; mã bị tắt không dùng được ngay |
 | FR-25 | Khách phải đổi được điểm thưởng thành giảm giá ở bước thanh toán: 1 điểm = 100đ, cần có tối thiểu 100 điểm (10.000đ) mới được đổi | Should | Dưới 100 điểm thì nút đổi bị khoá và API trả 422; đổi điểm trừ đúng số điểm và giảm đúng 100đ mỗi điểm; đơn vẫn phải trả tối thiểu 1.000đ; bỏ dùng hoặc huỷ đơn hoàn lại điểm; hai đơn cùng dùng điểm một lúc không làm số dư âm |
+| FR-26 | Khách phải thanh toán được bằng ZaloPay (cổng sandbox) bên cạnh Ví/Thẻ mô phỏng: chuyển sang trang ZaloPay, trả xong quay lại và đơn chuyển `PAID` | Could | Chọn ZaloPay tạo giao dịch `PENDING` và trả địa chỉ trang ZaloPay; callback đúng chữ ký chuyển đơn sang `PAID`, callback sai chữ ký/số tiền bị từ chối; callback lặp không cộng điểm hai lần; khi callback chưa tới, truy vấn ZaloPay chốt kết quả; chưa cấu hình ZaloPay thì ẩn lựa chọn và API trả 503 |
+| FR-27 | Khách phải thanh toán được bằng VNPay (cổng sandbox) bên cạnh Ví/Thẻ mô phỏng: chuyển sang trang VNPay, trả xong quay lại và đơn chuyển `PAID` | C |
 
 ## 2. Yêu cầu phi chức năng (Non-functional Requirements)
 

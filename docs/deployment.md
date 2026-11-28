@@ -15,7 +15,7 @@
 | Service | Nguồn | Port | Biến môi trường chính | Health check |
 |---|---|---|---|---|
 | `web` | Image `brewlite-web:<sha>` từ GHCR | `PORT` (Railway cấp) | `NEXT_PUBLIC_API_URL` | `GET /` |
-| `api` | Image `brewlite-api:<sha>` từ GHCR | `API_PORT` | `JWT_SECRET`, `JWT_EXPIRES_IN`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `WEB_ORIGIN`, `POSTGRES_*` | `GET /health` |
+| `api` | Image `brewlite-api:<sha>` từ GHCR | `API_PORT` | `JWT_SECRET`, `JWT_EXPIRES_IN`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `WEB_ORIGIN`, `POSTGRES_*`; tuỳ chọn VNPay: `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`; tuỳ chọn ZaloPay: `ZALOPAY_APP_ID`, `ZALOPAY_KEY1`, `ZALOPAY_KEY2`, `ZALOPAY_CALLBACK_URL` | `GET /health` |
 | `postgres` | Dịch vụ PostgreSQL của Railway | 5432 (nội bộ) | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `pg_isready` (nền tảng) |
 
 **Lưu ý:** `NEXT_PUBLIC_API_URL` được nhúng vào bundle lúc build, nên đổi URL API phải build lại image web.
@@ -46,6 +46,20 @@ Sau rollback, kiểm tra `GET /health` (trường `version`) và luồng đặt 
 - Không có secret trong repository hay log CI. Giá trị thật chỉ nằm trong Railway Variables và GitHub Secrets.
 - `.env.example` chỉ chứa giá trị mẫu.
 - `JWT_SECRET` phải là chuỗi ngẫu nhiên dài; `ADMIN_PASSWORD` phải là mật khẩu mạnh. Biến `STAFF_API_KEY` cũ không còn được dùng (ADR 010) và có thể xoá.
+
+### VNPay trên production (tuỳ chọn, ADR 013)
+
+Đặt trong Railway Variables của service `api` (không commit): `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`. Khi đăng ký merchant test ở
+https://pay.vnpaytest.vn/dev-registration, khai báo **IPN URL** `https://<domain api>/payments/vnpay/ipn` (phải truy cập được từ internet) và
+địa chỉ web là domain của service `web`. `WEB_ORIGIN` phải đúng địa chỉ web vì VNPay đưa khách quay lại `WEB_ORIGIN/orders/<id>`.
+Thiếu một trong hai biến thì VNPay tự tắt và web chỉ còn các cách còn lại.
+
+### ZaloPay trên production (tuỳ chọn, ADR 012)
+
+Đặt trong Railway Variables của service `api` (không commit): `ZALOPAY_APP_ID`, `ZALOPAY_KEY1`, `ZALOPAY_KEY2` và
+`ZALOPAY_CALLBACK_URL=https://<domain api>/payments/zalopay/callback` (địa chỉ này phải truy cập được từ internet).
+`WEB_ORIGIN` phải đúng địa chỉ web vì ZaloPay đưa khách quay lại `WEB_ORIGIN/orders/<id>`. Thiếu một trong ba khoá thì
+ZaloPay tự tắt và web chỉ còn Ví/Thẻ giả lập.
 
 ## 6. Việc cần xác minh khi triển khai
 

@@ -59,6 +59,8 @@ Mỗi dòng dưới đây là một GitHub Issue (dùng mẫu `user-story`), g�
 | S3-06 | Mã khuyến mãi (giảm %/số tiền, hạn, lượt, đơn tối thiểu) và cộng điểm thưởng sau PAID | FR-18 | L | Server tính tiền giảm; đặt đồng thời không vượt lượt; điểm cộng đúng một lần | Done |
 | S3-07 | Admin tạo, xem và bật/tắt mã khuyến mãi | FR-24 | M | Chỉ admin; mã trùng bị từ chối; mã tắt không dùng được | Done |
 | S3-08 | Đổi điểm thưởng thành giảm giá (1 điểm = 100đ, tối thiểu 100 điểm) | FR-25 | M | Dưới 100 điểm nút khoá; hoàn điểm khi bỏ dùng/huỷ đơn; đồng thời không âm số dư | Done |
+| S3-09 | Thanh toán ZaloPay sandbox: tạo đơn, callback có chữ ký, truy vấn bù, phiên hết hạn (cổng mock vẫn giữ) | FR-26 | L | Callback đúng chữ ký chuyển PAID; lặp không cộng điểm hai lần; sai chữ ký/số tiền bị từ chối; chưa cấu hình thì ẩn | Done |
+| S3-10 | Thanh toán VNPay sandbox: URL ký HMAC-SHA512, IPN, chốt kết quả khi khách quay về, phiên hết hạn (cổng mock vẫn giữ) | FR-27 | M | IPN/return đúng chữ ký chuyển PAID; sai chữ ký, sai số tiền bị từ chối; gửi lại không cộng điểm hai lần |
 
 ## Ghi chú
 - Trạng thái "Done" phản ánh mã nguồn đã có sẵn trong repo tại thời điểm Sprint 1; khi đưa lên GitHub,

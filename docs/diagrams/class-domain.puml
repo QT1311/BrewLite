@@ -17,8 +17,10 @@ enum OrderStatus {
 enum PaymentMethod {
   EWALLET
   CARD
+  ZALOPAY
 }
 enum PaymentStatus {
+  PENDING
   SUCCEEDED
   FAILED
 }
@@ -82,6 +84,7 @@ class Payment {
   +status: PaymentStatus
   +transactionRef: string [0..1]
   +failureReason: string [0..1]
+  +redirectUrl: string [0..1]
   +createdAt: timestamp
 }
 class Promotion {

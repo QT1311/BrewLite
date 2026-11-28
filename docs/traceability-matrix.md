@@ -46,6 +46,8 @@ Truy vết hai chiều từ **yêu cầu** (SRS) → **use-case / user story** �
 | FR-23 | Admin tạo và khoá nhân viên | S3-05 | — | `api/admin/admin.service.ts` (`createStaff`, `setStaffActive`); `web/components/AdminStaff.tsx` | INT-T17; `staff-admin.test.tsx` (tạo nhân viên); E2E-T06 |
 | FR-24 | Admin quản lý mã khuyến mãi | S3-07; ADR 011 | — | `api/admin/admin.controller.ts` (`/admin/promotions`), `api/promotions/promotions.service.ts`; `web/components/AdminPromotions.tsx` | INT-T25; `staff-admin.test.tsx` (tab Khuyến mãi) |
 | FR-25 | Đổi điểm thưởng thành giảm giá (1 điểm = 100đ, tối thiểu 100 điểm) | UC-01 A6; AC-11; S3-08; ADR 011 | Class-01 (LoyaltyTransaction REDEEM/REFUND, Order.pointsRedeemed) | `api/loyalty/{loyalty.ts, loyalty.service.ts}` (`redeem`, `refund`); `api/orders/orders.service.ts` (`redeemPoints`, `removePoints`, `cancel`); `POST/DELETE /orders/:id/points`; `web/components/Checkout.tsx` | `loyalty.spec.ts` (đổi điểm); INT-T26, INT-T27, INT-T28; `checkout.test.tsx` (đổi điểm) |
+| FR-26 | Thanh toán ZaloPay (sandbox) | UC-01 A7, E12; S3-09; ADR 012 | Sequence-01 (mục 2b); Class-01 (Payment: ZALOPAY, PENDING) | `api/payments/zalopay.ts`, `zalopay.gateway.ts`, `payments.service.ts` (`payWithZaloPay`, `handleZaloPayCallback`, `syncZaloPay`), `payments.controller.ts`, migration `AddPaymentRedirectUrl`; `web/components/Checkout.tsx`, `OrderDetail.tsx`, `lib/api.ts` | `zalopay.spec.ts`; INT-T29 → T39 (`zalopay.e2e-spec.ts`); `checkout.test.tsx` |
+| FR-27 | Thanh toán VNPay (sandbox) | UC-01 A7, E12; S3-10; ADR 013 | Class-01 (Payment: VNPAY, PENDING) | `api/payments/vnpay.ts`, `vnpay.gateway.ts`, `payments.service.ts`, `Checkout.tsx`, `OrderDetail.tsx` | `vnpay.spec.ts`; INT-T40 → T50; `checkout.test.tsx` |
 
 ## 2. Yêu cầu phi chức năng
 

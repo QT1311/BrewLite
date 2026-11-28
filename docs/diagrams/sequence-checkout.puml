@@ -92,6 +92,34 @@ else key mới
   end
 end
 
+== 2b. Thanh toán bằng ZaloPay (sandbox, tuỳ chọn) ==
+opt khách chọn ZaloPay (chỉ hiện khi máy chủ đã cấu hình)
+  UI -> API : POST /payments {orderId, method: ZALOPAY}\nIdempotency-Key, JWT
+  API -> DB : BEGIN; SELECT order FOR UPDATE; kiểm tra phiên ZaloPay đang chờ
+  API -> PAY : POST /v2/create {app_trans_id, amount, embed_data.redirecturl, mac(key1)}
+  PAY --> API : order_url
+  API -> DB : INSERT payment (PENDING, transaction_ref = app_trans_id, redirect_url)\nCOMMIT
+  API --> UI : 201 {status: PENDING, paymentUrl}
+  UI --> C : Chuyển sang trang ZaloPay
+  C -> PAY : Quét QR / nhập thẻ thử nghiệm, xác nhận
+  PAY -> API : POST /payments/zalopay/callback {data, mac(key2), type}
+  API -> API : Kiểm tra mac (key2) và số tiền
+  alt chữ ký hoặc số tiền sai
+    API --> PAY : {return_code: 2}
+  else hợp lệ (gửi lại cũng an toàn)
+    API -> DB : BEGIN; SELECT order FOR UPDATE\nUPDATE payments SUCCEEDED; UPDATE orders SET status = PAID\nINSERT loyalty_transactions (EARN) nếu chưa có; COMMIT
+    API --> PAY : {return_code: 1}
+  end
+  PAY --> C : Chuyển về /orders/:id
+  opt callback chưa tới khi khách quay lại
+    UI -> API : POST /payments/zalopay/sync {orderId} (mỗi ~15 giây)
+    API -> PAY : POST /v2/query {app_trans_id, mac(key1)}
+    PAY --> API : return_code (1 đã trả / 3 đang xử lý / 2 chưa trả)
+    API -> DB : chốt PAID, hoặc FAILED nếu quá 15 phút
+    API --> UI : trạng thái mới
+  end
+end
+
 == 3. Theo dõi đơn ==
 loop mỗi 5 giây cho tới khi COMPLETED / CANCELLED
   UI -> API : GET /orders/:id (JWT)

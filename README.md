@@ -15,6 +15,8 @@ Luồng nghiệp vụ trọn vẹn: **xem thực đơn → chọn size/topping �
 - [x] Migration TypeORM (ADR 008), Dockerfile và Docker Compose đủ web + api + db
 - [x] Kiểm thử: unit (API, web), integration (API + PostgreSQL), E2E giao diện (Playwright, desktop + mobile), đo hiệu năng API (NFR-01)
 - [x] CI (Lint → Test → Build → E2E) chặn merge khi lỗi; CD (GitHub Actions → GHCR → Railway) có smoke test và rollback (ADR 009)
+- [x] Thanh toán ZaloPay sandbox song song với cổng mock (FR-26, ADR 012)
+- [x] Thanh toán VNPay sandbox song song với cổng mock (FR-27, ADR 013)
 - [x] Production trên Railway: https://web-production-97f35c81.up.railway.app · API: https://api-production-9d99f943.up.railway.app/health
 
 Các trang chính: `/` giới thiệu theo nhóm đồ uống, `/thuc-don` thực đơn (nhận `?nhom=<mã nhóm>`), `/products/:id` chi tiết món, `/cart` giỏ hàng, `/checkout/:id` thanh toán, `/orders` lịch sử đơn, `/login` và `/register`, `/staff` quầy, `/admin` quản trị.
@@ -73,7 +75,12 @@ curl http://localhost:3001/products/1    # chi tiết một sản phẩm
 | POST, DELETE | `/orders/:id/promotion` | Áp / đổi / gỡ mã khuyến mãi cho đơn chưa thanh toán (`POST /orders` cũng nhận `promoCode`) | JWT |
 | POST, DELETE | `/orders/:id/points` | Dùng / bỏ dùng điểm thưởng cho đơn chưa thanh toán (1 điểm = 100đ, cần ≥ 100 điểm) | JWT |
 | GET | `/loyalty/me` | Điểm thưởng hiện có và lịch sử cộng/dùng/hoàn điểm | JWT |
-| POST | `/payments` | Thanh toán mock, bắt buộc header `Idempotency-Key` | JWT |
+| POST | `/payments` | Thanh toán (`EWALLET`, `CARD` mock, `ZALOPAY` hoặc `VNPAY`), bắt buộc header `Idempotency-Key` | JWT |
+| GET | `/payments/methods` | Phương thức đang bật (`{ zalopay, vnpay }`) | — |
+| POST | `/payments/zalopay/callback` | ZaloPay báo kết quả (xác thực bằng chữ ký `key2`) | chữ ký |
+| POST | `/payments/zalopay/sync` (cũng là `/payments/sync`) | Hỏi lại kết quả cổng ngoài của một đơn khi callback/IPN chưa tới | JWT |
+| GET | `/payments/vnpay/ipn` | VNPay báo kết quả (xác thực chữ ký HMAC-SHA512) | chữ ký |
+| POST | `/payments/vnpay/return` | Web gửi tham số `vnp_*` khi khách quay về từ VNPay để chốt kết quả | JWT |
 | GET | `/staff/orders` | Hàng đợi quầy: đơn `PAID`, `PREPARING`, `READY` | JWT staff/admin |
 | PATCH | `/orders/:id/status` | Nhân viên cập nhật `PREPARING` → `READY` → `COMPLETED` | JWT staff/admin |
 | GET | `/admin/stats/revenue?days=7` | Doanh thu theo ngày, món bán chạy (`days` = 7, 14 hoặc 30) | JWT admin |
@@ -111,6 +118,32 @@ docker compose down              # dừng (giữ dữ liệu); thêm -v để xo
 
 API tự chạy migration và nạp dữ liệu mẫu khi khởi động. `NEXT_PUBLIC_API_URL` được nhúng vào bản build của web
 (đổi giá trị trong `.env` rồi chạy lại `docker compose up -d --build`).
+
+## Thanh toán VNPay (sandbox, tuỳ chọn)
+
+Ngoài Ví/Thẻ giả lập, web có thể thanh toán qua cổng **VNPay sandbox** (không trừ tiền thật, ADR 013). Chỉ bật khi `.env` có đủ
+`VNPAY_TMN_CODE` và `VNPAY_HASH_SECRET` (đăng ký merchant test ở https://pay.vnpaytest.vn/dev-registration, VNPay gửi mã qua email;
+không commit và không gửi qua chat). Thiếu một biến thì lựa chọn VNPay tự ẩn.
+
+- Chọn **VNPay** ở bước thanh toán → web chuyển sang trang VNPay (URL đã ký HMAC-SHA512) → thanh toán bằng thẻ test VNPay gửi trong email đăng ký (ngân hàng NCB) → quay lại `/orders/:id`.
+- Khi quay về, web gửi các tham số `vnp_*` trên URL lên `POST /payments/vnpay/return`; API kiểm tra chữ ký rồi chốt kết quả, nên chạy local không cần địa chỉ công khai.
+- VNPay cũng gọi IPN `GET /payments/vnpay/ipn` (production: khai báo `https://<domain api>/payments/vnpay/ipn` khi đăng ký merchant). Cả hai đường đều idempotent.
+- Phiên VNPay hết hạn sau 15 phút; đơn về `PAYMENT_FAILED` và thanh toán lại được. Test dựng và ký kết quả thật bằng secret thử nghiệm nên không cần mạng (INT-T40 → T50).
+
+## Thanh toán ZaloPay (sandbox, tuỳ chọn)
+
+Ngoài Ví/Thẻ giả lập, web có thể thanh toán qua cổng **ZaloPay sandbox** (không trừ tiền thật, ADR 012). Chỉ bật khi `.env` có đủ
+`ZALOPAY_APP_ID`, `ZALOPAY_KEY1`, `ZALOPAY_KEY2` (xem `.env.example`; khoá do ZaloPay cấp theo yêu cầu (xem docs.zalopay.vn),
+không commit và không gửi qua chat). Thiếu một biến thì lựa chọn ZaloPay tự ẩn.
+
+```powershell
+node --env-file=.env scripts/zalopay-sandbox-check.mjs   # kiểm tra app_id và key1: "Tạo đơn: return_code 1" là đúng
+```
+
+- Chọn **ZaloPay** ở bước thanh toán → web chuyển sang trang ZaloPay → quét QR bằng app ZaloPay sandbox hoặc nhập thẻ thử nghiệm của ZaloPay → quay lại `/orders/:id`.
+- Kết quả đến bằng callback `POST /payments/zalopay/callback` (xác thực chữ ký bằng `ZALOPAY_KEY2`). Cần `ZALOPAY_CALLBACK_URL` công khai
+  (production: `https://<domain api>/payments/zalopay/callback`; local có thể dùng ngrok). Không có callback thì trang đơn tự hỏi kết quả mỗi ~15 giây qua `POST /payments/zalopay/sync`.
+- Phiên ZaloPay hết hạn sau 15 phút; đơn về `PAYMENT_FAILED` và thanh toán lại được. Test chạy bằng bản giả của ZaloPay nên không cần mạng (INT-T29 → T39).
 
 ## Migration cơ sở dữ liệu
 
