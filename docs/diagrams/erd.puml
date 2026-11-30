@@ -1,0 +1,120 @@
+@startuml ERD
+title ERD-01 — Mô hình dữ liệu PostgreSQL của BrewLite (7 bảng)
+skinparam shadowing false
+skinparam defaultFontName "DejaVu Sans"
+skinparam linetype ortho
+hide circle
+left to right direction
+
+entity "users" as users {
+  * id : serial <<PK>>
+  --
+  * email : varchar <<UNIQUE>>
+  * name : varchar
+  * password_hash : varchar
+  * role : varchar(10)  'customer | staff | admin'
+  * is_active : boolean
+  * loyalty_points : int
+  * created_at : timestamp
+}
+
+entity "products" as products {
+  * id : serial <<PK>>
+  --
+  * name : varchar(120)
+  * description : text
+  * price : int
+  sizePrices : jsonb
+  * allowToppings : boolean
+  imageUrl : varchar
+  * category : varchar(40)
+  * stock : int
+  * is_active : boolean
+  * version : int  'khoá lạc quan (ADR-005)'
+}
+
+entity "promotions" as promotions {
+  * id : serial <<PK>>
+  --
+  * code : varchar(30) <<UNIQUE>>
+  * description : varchar(200)
+  * discount_type : varchar(10)
+  * value : int
+  * min_order_total : int
+  max_discount : int
+  max_uses : int
+  * used_count : int
+  expires_at : timestamptz
+  * is_active : boolean
+  * created_at : timestamptz
+}
+
+entity "orders" as orders {
+  * id : serial <<PK>>
+  --
+  * user_id : int <<FK>>
+  promotion_id : int <<FK>>
+  * status : varchar(20)  'PENDING … CANCELLED'
+  * total : int
+  promotion_code : varchar(30)
+  * discount_amount : int
+  * points_redeemed : int
+  * points_discount : int
+  * created_at : timestamptz
+  * updated_at : timestamptz
+}
+
+entity "order_items" as order_items {
+  * id : serial <<PK>>
+  --
+  * order_id : int <<FK>>
+  * product_id : int  'ảnh chụp, không FK'
+  * name : varchar(120)
+  size : varchar(1)
+  * toppings : jsonb
+  * unit_price : int
+  * quantity : int
+}
+
+entity "payments" as payments {
+  * id : serial <<PK>>
+  --
+  * idempotency_key : varchar(100) <<UNIQUE>>
+  * order_id : int <<FK>>
+  * user_id : int
+  * method : varchar(10)  'MOCK | ZALOPAY | VNPAY'
+  * amount : int
+  * status : varchar(10)
+  transaction_ref : varchar(64)
+  failure_reason : varchar(200)
+  redirect_url : text
+  * created_at : timestamptz
+}
+
+entity "loyalty_transactions" as loyalty {
+  * id : serial <<PK>>
+  --
+  * user_id : int <<FK>>
+  * order_id : int <<FK>>
+  * type : varchar(10)  'EARN | REDEEM'
+  * points : int
+  * created_at : timestamptz
+}
+
+users ||--o{ orders : "đặt (CASCADE)"
+promotions |o--o{ orders : "áp dụng (SET NULL)"
+orders ||--|{ order_items : "gồm (CASCADE)"
+orders ||--o{ payments : "trả bằng\n(CASCADE)"
+users ||--o{ loyalty : "tích/đổi điểm (CASCADE)"
+orders ||--o{ loyalty : "phát sinh (CASCADE)"
+products ..o{ order_items : "tham chiếu product_id"
+
+note bottom of loyalty
+  UNIQUE (order_id, type) WHERE type = 'EARN'
+  → mỗi đơn chỉ cộng điểm một lần
+end note
+note bottom of payments
+  UNIQUE idempotency_key → gửi lại cùng khoá
+  không tạo giao dịch mới (ADR-006)
+end note
+@enduml
