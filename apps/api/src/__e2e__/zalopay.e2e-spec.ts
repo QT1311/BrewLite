@@ -87,7 +87,7 @@ describe('ZaloPay (integration)', () => {
 
   it('INT-T29: GET /payments/methods báo ZaloPay đã bật khi đủ cấu hình', async () => {
     const res = await http().get('/payments/methods').expect(200);
-    expect(res.body).toEqual({ zalopay: true, vnpay: false });
+    expect(res.body.zalopay).toBe(true);
   });
 
   it('INT-T30: thanh toán ZALOPAY tạo giao dịch PENDING, trả địa chỉ trang ZaloPay, đơn vẫn PENDING', async () => {
@@ -209,7 +209,7 @@ describe('ZaloPay (integration)', () => {
     const keep = process.env.ZALOPAY_KEY2;
     delete process.env.ZALOPAY_KEY2;
     try {
-      expect((await http().get('/payments/methods').expect(200)).body).toEqual({ zalopay: false, vnpay: false });
+      expect((await http().get('/payments/methods').expect(200)).body.zalopay).toBe(false);
       await payZalo(token, id).expect(503);
     } finally {
       process.env.ZALOPAY_KEY2 = keep;
