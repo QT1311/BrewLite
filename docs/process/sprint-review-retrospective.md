@@ -2,13 +2,13 @@
 
 Dự án thực hiện một mình (một sinh viên đảm nhiệm cả ba vai Product Owner, Scrum Master và Development Team), nên các sự kiện Scrum được rút gọn nhưng vẫn ghi lại đủ nội dung. Backlog: [`backlog.md`](backlog.md). Bảng Kanban: GitHub Projects của repository.
 
-| | Sprint 1 | Sprint 2 |
-|---|---|---|
-| Thời gian | _điền ngày bắt đầu – kết thúc_ | _điền ngày bắt đầu – kết thúc_ |
-| Sprint Goal | Repository chuẩn, tài liệu dưới kiểm soát phiên bản, CI chặn merge lỗi, MVP xem menu chạy được | Luồng đặt – thanh toán – theo dõi đơn trọn vẹn, đóng gói tự động, có URL production truy cập được |
-| Mục trong backlog | 12 (S1-01 đến S1-12) | 14 cam kết (S2-01 đến S2-14) + 1 mục Could (S2-15) |
-| Hoàn thành | 12/12 (cỡ S: 7, cỡ M: 5) | 13/14 tại thời điểm viết; S2-14 (truy vết, video, review/retro) hoàn tất khi nộp bài |
-| Không làm | — | S2-15 khuyến mãi, điểm thưởng (Could, chuyển sang backlog sau) |
+| | Sprint 1 | Sprint 2 | Sprint 3 |
+|---|---|---|---|
+| Thời gian (theo lịch sử Git) | 15/11/2026 | 15/11 – 16/11/2026 (phát hành v1.0.0) | 16/11 – 29/11/2026 |
+| Sprint Goal | Repository chuẩn, tài liệu dưới kiểm soát phiên bản, CI chặn merge lỗi, MVP xem menu chạy được | Luồng đặt – thanh toán – theo dõi đơn trọn vẹn, đóng gói tự động, có URL production truy cập được | Nhân viên và quản trị, khuyến mãi và điểm thưởng, thanh toán qua cổng sandbox thật |
+| Mục trong backlog | 12 (S1-01 đến S1-12) | 14 cam kết (S2-01 đến S2-14) + 1 mục Could (S2-15) | 10 (S3-01 đến S3-10) |
+| Hoàn thành | 12/12 (cỡ S: 7, cỡ M: 5) | 13/14 tại thời điểm viết; S2-14 (truy vết, video, review/retro) hoàn tất khi nộp bài | 10/10 về mã và test; S3-09 (ZaloPay) chưa thử với khoá sandbox thật |
+| Không làm | — | S2-15 khuyến mãi, điểm thưởng (Could, đã làm ở Sprint 3) | Hoàn tiền, đối soát tự động, API truy vấn giao dịch VNPay (ngoài phạm vi, ghi trong ADR 013) |
 
 ---
 
@@ -87,3 +87,52 @@ Dự án thực hiện một mình (một sinh viên đảm nhiệm cả ba vai 
 - Làm trang `/staff` để nhân viên cập nhật đơn không cần gọi API bằng lệnh. Đã thực hiện trong Sprint 3 cùng phân quyền admin (ADR 010).
 - Làm FR-18 (khuyến mãi, điểm thưởng) nếu còn thời gian.
 - Theo dõi chi phí thực tế của Railway sau một tuần so với ước tính trong ADR 007.
+
+---
+
+## Sprint 3 — Review
+
+**Increment:** `v1.1.0` (nhân viên, quản trị, khuyến mãi, điểm thưởng) và `v1.2.0` (thanh toán qua cổng sandbox thật). Release notes: [v1.1.0](../release-notes/v1.1.0.md), [v1.2.0](../release-notes/v1.2.0.md).
+
+**Đã demo:**
+- Quầy `/staff`: đơn đã thanh toán hiện theo ba cột, nhân viên bấm để chuyển trạng thái; tài khoản bị khoá mất quyền ngay.
+- Admin `/admin`: doanh thu theo ngày (giờ Việt Nam), quản lý món và tồn kho, tạo mã khuyến mãi, tạo và khoá tài khoản nhân viên.
+- Khách dùng mã khuyến mãi và đổi điểm thưởng; điểm được cộng sau khi đơn `PAID` và hoàn lại khi huỷ đơn.
+- Thanh toán **VNPay sandbox**: bước thanh toán chuyển sang trang VNPay đúng mã đơn và số tiền; thanh toán bằng thẻ test NCB; quay lại `/orders/:id` và đơn chuyển `PAID`. _Xác nhận kết quả khi quay video demo._
+- Thanh toán **ZaloPay sandbox** đã có mã nguồn và test (callback có chữ ký, truy vấn bù, hết hạn) nhưng chưa thử với khoá thật vì ZaloPay chỉ cấp khoá sandbox qua bộ phận kinh doanh.
+
+**Thống kê kiểm thử:** 68 unit test API, 50 integration test API (có INT-T29 đến T50 cho ZaloPay và VNPay), 56 test web. Test của hai cổng không cần mạng: kết quả cổng được dựng và ký thật bằng khoá thử nghiệm.
+
+**Phản hồi và quyết định:**
+- Giảng viên nhận xét phần thanh toán còn là giả lập. Quyết định: giữ cổng mock cho test và demo mất mạng, thêm cổng sandbox thật (ZaloPay, sau đó VNPay) theo ADR 012 và ADR 013.
+- Giảng viên yêu cầu thêm nội dung khác: _điền nếu có._
+- Quyết định đã ghi lại: dùng VNPay làm cổng chạy thật vì đăng ký merchant test tự phục vụ được (ADR 013).
+
+**Cập nhật backlog sau review:** hoàn tiền, đối soát tự động và API truy vấn giao dịch VNPay đưa vào backlog sau; tuỳ chọn còn lại: PWA manifest, biểu đồ burndown.
+
+## Sprint 3 — Retrospective
+
+**Làm tốt**
+- Tách `PaymentsService` thành khung cổng ngoài dùng chung (khoá dòng đơn, phiên còn hạn, hết hạn, ghi "Cần hoàn tiền"), nên thêm VNPay sau ZaloPay chỉ cần thêm gateway và vài chỗ nhỏ, không đụng tới cổng mock.
+- Test không phụ thuộc mạng: dựng chữ ký thật nên bắt được lỗi chữ ký, sai số tiền, IPN lặp và đơn đã huỷ.
+- Mỗi tính năng có ADR, release notes, truy vết (FR-26, FR-27) và backlog cập nhật cùng PR.
+
+**Sự cố gặp và cách xử lý**
+
+| Sự cố | Nguyên nhân | Xử lý |
+|---|---|---|
+| Không lấy được khoá ZaloPay sandbox | ZaloPay chỉ cấp qua bộ phận kinh doanh, không có đăng ký tự phục vụ | Giữ mã ZaloPay ở trạng thái tắt, chuyển sang VNPay có đăng ký merchant test tự phục vụ |
+| Địa chỉ VNPay mặc định trong mã sai máy chủ | Mã dùng `sandbox.vnpayment.vn`, email đăng ký ghi `sandbox.vnpaytest.vn` | Đổi mặc định và test sang `sandbox.vnpaytest.vn` (còn đặt được bằng `VNPAY_URL`) |
+| `docker compose up --build` lỗi `ECONNRESET` | Hai `npm ci` cùng tải, mạng chập chờn | Chạy lại, hoặc build từng service một |
+| Nhánh làm việc lỗi thời sau squash merge | Squash merge không giữ lịch sử nhánh cũ | Tạo nhánh mới từ `origin/main`, `git stash -u` và `git stash pop` |
+| Quên thao tác trên nền tảng (tag, biến môi trường production) | Chỉ có trong đầu, không có checklist | Lập danh sách việc cần làm trước khi phát hành và nộp bài (tag, biến môi trường production, kiểm tra clone từ đầu) |
+
+**Bài học**
+- Lấy tài liệu và địa chỉ môi trường từ email đăng ký của nhà cung cấp, không dựa vào trí nhớ hay bài hướng dẫn cũ.
+- Khoá bí mật chỉ nằm trong `.env` và biến môi trường của nền tảng, không đưa vào repository hay chat.
+- Ghi rõ điều chưa kiểm chứng được (ZaloPay thật, hoàn tiền) thay vì để tài liệu ngầm hiểu là đã xong.
+
+**Hành động tiếp theo**
+- Tag `v1.1.0` và `v1.2.0`, kiểm tra production sau khi thêm biến VNPay.
+- Cân nhắc API truy vấn giao dịch VNPay và hoàn tiền nếu phát triển tiếp.
+- Theo dõi chi phí Railway so với ước tính trong ADR 007.
