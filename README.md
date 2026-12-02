@@ -104,6 +104,18 @@ Máy trạng thái đơn: `PENDING → PAID → PREPARING → READY → COMPLETE
 - Nhân viên đăng nhập, vào **Quầy** (`/staff`): xem đơn đã thanh toán và bấm *Bắt đầu pha* → *Xong, sẵn sàng* → *Đã giao khách*. Trang tự làm mới mỗi 15 giây.
 - Vai trò được kiểm tra ở API (ADR 010), nên khoá tài khoản có hiệu lực ngay dù token còn hạn.
 
+## Tạo tài khoản admin để thử nghiệm (chạy local)
+
+Mặc định không có tài khoản admin. Làm theo các bước sau để tự tạo:
+
+1. Sao chép file mẫu: `cp .env.example .env` (Windows PowerShell: `Copy-Item .env.example .env`).
+2. Mở `.env`, bỏ dấu `#` ở đầu hai dòng `ADMIN_EMAIL` và `ADMIN_PASSWORD`, rồi đặt email và mật khẩu của bạn (mật khẩu tối thiểu 8 ký tự).
+3. Chạy `docker compose up -d --build`. API tự tạo tài khoản admin khi khởi động.
+4. Mở http://localhost:3000/login và đăng nhập bằng email, mật khẩu vừa đặt.
+5. Vào `/admin` → mục **Nhân viên** → tạo tài khoản nhân viên. Đăng nhập bằng tài khoản đó để xem `/staff`.
+
+Khách hàng tự đăng ký tại http://localhost:3000/register, không cần bước nào thêm. Không ghi mật khẩu thật vào README hay commit file `.env`.
+
 ## Chạy toàn bộ bằng Docker (một lệnh)
 
 Yêu cầu: Docker Desktop đang chạy và file `.env` có `JWT_SECRET` (sao chép từ `.env.example`; thêm `ADMIN_EMAIL`, `ADMIN_PASSWORD` nếu muốn có admin).
